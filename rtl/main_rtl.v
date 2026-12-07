@@ -1,3 +1,4 @@
+
 // 2-stage MAC, 4-bit split, with the enable applied in stage 1 instead of at Y.
 //   Stage 1: four 4x4 products; ll and hh stored as one 16-bit word {hh,ll};
 //            lh + hl stored as one 9-bit term mid. When enable = 0 (or reset = 1)
