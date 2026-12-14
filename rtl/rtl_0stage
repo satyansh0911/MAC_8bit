@@ -1,0 +1,24 @@
+// Synchronous 8-bit unsigned MAC: Y(n+1) = Y(n) + A(n) * B(n)
+// Y is a 20-bit accumulator. Synchronous, active-high reset.
+// Intended for synthesis with Yosys / OpenLane on SKY130.
+
+module mac8 (
+    input  wire        clk,
+    input  wire        reset,
+    input  wire        enable,
+    input  wire [7:0]  A,
+    input  wire [7:0]  B,
+    output reg  [19:0] Y
+);
+
+    wire [15:0] prod = A * B;   // unsigned 8x8 -> 16 bits
+
+    always @(posedge clk) begin
+        if (reset)
+            Y <= 20'd0;
+        else if (enable)
+            Y <= Y + prod;      // prod is zero-extended to 20 bits
+        // else: Y holds
+    end
+
+endmodule\
