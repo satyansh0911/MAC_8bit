@@ -1,0 +1,74 @@
+`timescale 1ns/1ps
+
+module tb_mac8;
+
+    reg         clk = 0;
+    reg         reset, enable;
+    reg  [7:0]  A, B;
+    wire [19:0] Y;
+
+    reg  [19:0] expected;   // reference model
+    integer     errors = 0;
+    integer     i;
+
+    mac8 dut (.clk(clk), .reset(reset), .enable(enable), .A(A), .B(B), .Y(Y));
+
+    // 10 ns clock
+    always #5 clk = ~clk;
+
+    // Apply one cycle of inputs, update the reference model, then compare
+    task step(input r, input en, input [7:0] a, input [7:0] b);
+        begin
+            reset = r; enable = en; A = a; B = b;
+            if (r)       expected = 0;
+            else if (en) expected = expected + a * b;
+            @(posedge clk); #1;              // wait for edge, let outputs settle
+            if (Y !== expected) begin
+                errors = errors + 1;
+                $display("FAIL: rst=%b en=%b A=%0d B=%0d  Y=%0d expected=%0d",
+                         r, en, a, b, Y, expected);
+            end
+        end
+    endtask
+
+    initial begin
+        expected = 0;
+
+        // a) reset
+        step(1, 0, 8'd5, 8'd5);
+        step(1, 1, 8'd7, 8'd7);          // reset wins over enable
+
+        // b) accumulate with enable = 1
+        step(0, 1, 8'd3, 8'd4);          // 12
+        step(0, 1, 8'd2, 8'd5);          // 22
+
+        // c) hold with enable = 0
+        step(0, 0, 8'd9, 8'd9);
+        step(0, 0, 8'd100, 8'd100);
+
+        // d) different A, B combinations
+        step(0, 1, 8'd10, 8'd20);
+        step(0, 1, 8'd1,  8'd1);
+        step(0, 1, 8'd128, 8'd2);
+
+        // e) boundary cases
+        step(1, 0, 0, 0);                // clear first
+        step(0, 1, 8'd0,   8'd77);       // A = 0
+        step(0, 1, 8'd77,  8'd0);        // B = 0
+        step(0, 1, 8'd255, 8'd1);        // A = 255
+        step(0, 1, 8'd1,   8'd255);      // B = 255
+        step(0, 1, 8'd255, 8'd255);      // both max
+
+        // f) 1000+ random tests
+        for (i = 0; i < 2000; i = i + 1)
+            step(($random % 50) == 0,    // occasional reset
+                 $random % 2,            // random enable
+                 $random,                // random A
+                 $random);               // random B
+
+        if (errors == 0) $display("PASS: all tests passed");
+        else             $display("FAIL: %0d errors", errors);
+        $finish;
+    end
+
+endmodule
